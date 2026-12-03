@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
+import { connectDB } from "@/lib/mongodb";
+import User from "@/models/User";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +18,21 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ user: null }, { status: 200 });
     }
 
+    await connectDB();
+    const user = await User.findById(payload.id).select("name email location bio profileImage").lean();
+    if (!user) {
+      return NextResponse.json({ user: null }, { status: 200 });
+    }
+
     return NextResponse.json(
       {
         user: {
-          id: payload.id,
-          name: payload.name,
-          email: payload.email,
+          id: user._id.toString(),
+          name: user.name,
+          email: user.email,
+          location: user.location || "",
+          bio: user.bio || "",
+          profileImage: user.profileImage || "",
         },
       },
       { status: 200 }

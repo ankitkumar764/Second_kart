@@ -4,6 +4,9 @@ export interface IUser extends Document {
   name: string;
   email: string;
   password: string;
+  location?: string;
+  bio?: string;
+  profileImage?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -32,6 +35,23 @@ const UserSchema = new Schema<IUser>(
       type: String,
       required: [true, "Password is required"],
       minlength: [6, "Password must be at least 6 characters"],
+    },
+    location: {
+      type: String,
+      trim: true,
+      maxlength: [120, "Location cannot exceed 120 characters"],
+      default: "",
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: [500, "Bio cannot exceed 500 characters"],
+      default: "",
+    },
+    profileImage: {
+      type: String,
+      trim: true,
+      default: "",
     },
   },
   {

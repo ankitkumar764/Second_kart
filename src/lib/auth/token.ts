@@ -3,10 +3,13 @@ import { SignJWT, jwtVerify, JWTPayload } from "jose";
 export const AUTH_COOKIE_NAME = "secondcart_token";
 
 const getJwtSecretKey = () => {
-  const secret =
-    process.env.JWT_SECRET ||
-    process.env.SESSION_SECRET ||
-    "secondcart_default_fallback_jwt_secret_key_at_least_32_characters_long";
+  const secret = process.env.JWT_SECRET || process.env.SESSION_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET or SESSION_SECRET must be configured");
+  }
+  if (secret.length < 32) {
+    throw new Error("JWT_SECRET or SESSION_SECRET must be at least 32 characters");
+  }
   return new TextEncoder().encode(secret);
 };
 

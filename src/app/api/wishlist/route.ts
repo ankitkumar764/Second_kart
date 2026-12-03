@@ -4,7 +4,6 @@ import { connectDB } from "@/lib/mongodb";
 import Wishlist from "@/models/Wishlist";
 import Product from "@/models/Product";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
-import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import { Product as ProductType } from "@/types/product";
 
 /* ------------------------------------------------------------------ */
@@ -88,26 +87,8 @@ export async function GET(request: NextRequest) {
           sellerCampus: p.sellerCampus,
         });
       }
-      // 2. Sample mock product match
-      else {
-        const sampleMatch = SAMPLE_PRODUCTS.find((sp) => sp.id === item.productId);
-        if (sampleMatch) {
-          validProductIds.push(sampleMatch.id);
-          formattedWishlist.push({
-            ...sampleMatch,
-            isWishlisted: true,
-          });
-        } else if (item.mockProduct && typeof item.mockProduct === "object") {
-          const mp = item.mockProduct as unknown as ProductType;
-          validProductIds.push(item.productId);
-          formattedWishlist.push({
-            ...mp,
-            isWishlisted: true,
-          });
-        } else if (mongoose.isValidObjectId(item.productId)) {
-          // DB product was deleted in the meantime -> mark orphaned entry for cleanup
-          orphanedDocIds.push(item._id as mongoose.Types.ObjectId);
-        }
+      else if (mongoose.isValidObjectId(item.productId)) {
+        orphanedDocIds.push(item._id as mongoose.Types.ObjectId);
       }
     }
 
@@ -176,21 +157,11 @@ export async function POST(request: NextRequest) {
     await connectDB();
 
     // 1. Verify that the product actually exists
-    let isDbProduct = false;
-    let sampleProduct: ProductType | undefined;
-
-    if (mongoose.isValidObjectId(cleanProductId)) {
-      const dbProd = await Product.findById(cleanProductId).lean();
-      if (dbProd) {
-        isDbProduct = true;
-      }
+    if (!mongoose.isValidObjectId(cleanProductId)) {
+      return NextResponse.json({ success: false, message: "Product not found." }, { status: 404 });
     }
-
-    if (!isDbProduct) {
-      sampleProduct = SAMPLE_PRODUCTS.find((p) => p.id === cleanProductId);
-    }
-
-    if (!isDbProduct && !sampleProduct) {
+    const dbProd = await Product.findById(cleanProductId).lean();
+    if (!dbProd) {
       return NextResponse.json(
         { success: false, message: "Product not found." },
         { status: 404 }
@@ -217,9 +188,8 @@ export async function POST(request: NextRequest) {
     // 3. Create entry
     await Wishlist.create({
       user: payload.id,
-      product: isDbProduct ? cleanProductId : undefined,
+      product: cleanProductId,
       productId: cleanProductId,
-      mockProduct: sampleProduct ? (sampleProduct as unknown) : undefined,
     });
 
     return NextResponse.json(
