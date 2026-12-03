@@ -219,11 +219,9 @@ export const PRICE_RANGES = [
 export const CONDITIONS_LIST = [
   "All",
   "Brand New",
-  "New",
   "Like New",
   "Gently Used",
   "Good",
-  "Fair",
 ];
 
 export const LOCATIONS_LIST = [

@@ -179,72 +179,14 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     await connectDB();
-    const { searchParams } = request.nextUrl;
-    const search = searchParams.get("search")?.trim();
-    const category = searchParams.get("category")?.trim();
-    const condition = searchParams.get("condition")?.trim();
-    const location = searchParams.get("location")?.trim();
-    const minPrice = Number(searchParams.get("minPrice"));
-    const maxPrice = Number(searchParams.get("maxPrice"));
-    const sort = searchParams.get("sort") || "newest";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const limit = Math.min(48, Math.max(1, Number(searchParams.get("limit")) || 24));
+    const products = await Product.find({ isAvailable: true })
+      .sort({ createdAt: -1 })
+      .populate("seller", "name email");
 
-    const query: Record<string, unknown> = { isAvailable: true };
-
-    if (search) {
-      const safeSearch = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const searchRegex = new RegExp(safeSearch, "i");
-      query.$or = [
-        { title: searchRegex },
-        { description: searchRegex },
-        { category: searchRegex },
-      ];
-    }
-    if (category && category !== "All") query.category = category;
-    if (condition && condition !== "All") query.condition = condition;
-    if (location && location !== "All") query.location = location;
-
-    if (Number.isFinite(minPrice) && minPrice >= 0) {
-      query.price = { ...(query.price as object || {}), $gte: minPrice };
-    }
-    if (Number.isFinite(maxPrice) && maxPrice >= 0) {
-      query.price = { ...(query.price as object || {}), $lte: maxPrice };
-    }
-
-    const sortQuery: Record<string, 1 | -1> =
-      sort === "price-asc"
-        ? { price: 1 }
-        : sort === "price-desc"
-          ? { price: -1 }
-          : { createdAt: -1 };
-
-    const [products, total] = await Promise.all([
-      Product.find(query)
-        .sort(sortQuery)
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .populate("seller", "name location profileImage")
-        .lean(),
-      Product.countDocuments(query),
-    ]);
-
-    return NextResponse.json(
-      {
-        success: true,
-        products,
-        pagination: {
-          page,
-          limit,
-          total,
-          totalPages: Math.ceil(total / limit),
-        },
-      },
-      { status: 200 }
-    );
+    return NextResponse.json({ success: true, products }, { status: 200 });
   } catch (error: unknown) {
     console.error("Get products error:", error);
     return NextResponse.json(

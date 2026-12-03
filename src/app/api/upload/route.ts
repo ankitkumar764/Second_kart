@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
 import { isCloudinaryConfigured, uploadToCloudinary } from "@/lib/cloudinary";
+import path from "path";
+import fs from "fs/promises";
 
 export async function POST(request: NextRequest) {
   try {
@@ -55,26 +57,31 @@ export async function POST(request: NextRequest) {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    if (!isCloudinaryConfigured()) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Image hosting is not configured. Add Cloudinary environment variables.",
-        },
-        { status: 503 }
-      );
+    // 3. Upload to Cloudinary if configured
+    if (isCloudinaryConfigured()) {
+      try {
+        const cloudinaryUrl = await uploadToCloudinary(buffer);
+        return NextResponse.json(
+          { success: true, url: cloudinaryUrl },
+          { status: 200 }
+        );
+      } catch (cloudErr) {
+        console.error("Cloudinary upload failed, using local storage fallback:", cloudErr);
+      }
     }
 
-    try {
-      const cloudinaryUrl = await uploadToCloudinary(buffer);
-      return NextResponse.json({ success: true, url: cloudinaryUrl }, { status: 200 });
-    } catch (error) {
-      console.error("Cloudinary upload failed:", error);
-      return NextResponse.json(
-        { success: false, message: "Failed to upload image to the configured image host." },
-        { status: 502 }
-      );
-    }
+    // Fallback: Local storage in public/uploads
+    const ext = path.extname(file.name) || ".jpg";
+    const filename = `product-${Date.now()}-${Math.random().toString(36).substring(2, 8)}${ext}`;
+    const uploadDir = path.join(process.cwd(), "public", "uploads");
+    await fs.mkdir(uploadDir, { recursive: true });
+    await fs.writeFile(path.join(uploadDir, filename), buffer);
+
+    const localUrl = `/uploads/${filename}`;
+    return NextResponse.json(
+      { success: true, url: localUrl },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Image upload error:", error);
     return NextResponse.json(

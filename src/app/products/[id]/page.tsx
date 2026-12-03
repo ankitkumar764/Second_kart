@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import WishlistButton from "@/components/products/WishlistButton";
 import RecordRecentlyViewed from "@/components/products/RecordRecentlyViewed";
 import { connectDB } from "@/lib/mongodb";
@@ -55,7 +56,6 @@ interface PageProduct {
   imageUrl: string;
   images?: string[];
   sellerName?: string;
-  sellerId?: string;
   sellerCampus?: string;
   isVerifiedSeller?: boolean;
   isWishlisted?: boolean;
@@ -63,12 +63,6 @@ interface PageProduct {
 }
 
 function dbToPage(doc: IProduct): PageProduct {
-  const sellerObject =
-    doc.seller && typeof doc.seller === "object"
-      ? (doc.seller as unknown as { _id?: { toString(): string }; name?: string; location?: string })
-      : null;
-  const sellerId =
-    sellerObject?._id?.toString() || String(doc.seller || "");
   return {
     id: (doc._id as { toString(): string }).toString(),
     name: doc.title,
@@ -80,9 +74,8 @@ function dbToPage(doc: IProduct): PageProduct {
     location: doc.location,
     imageUrl: doc.imageUrl || doc.images?.[0] || "",
     images: doc.images,
-    sellerName: sellerObject?.name || doc.sellerName,
-    sellerId,
-    sellerCampus: sellerObject?.location || doc.sellerCampus,
+    sellerName: doc.sellerName,
+    sellerCampus: doc.sellerCampus,
     isVerifiedSeller: doc.isVerifiedSeller,
     isWishlisted: false,
     postedAt: new Date(doc.createdAt).toLocaleDateString("en-IN", {
@@ -103,6 +96,15 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+
+  // Try sample products first
+  const sample = SAMPLE_PRODUCTS.find((p) => p.id === id);
+  if (sample) {
+    return {
+      title: `${sample.name} | SecondCart`,
+      description: sample.description,
+    };
+  }
 
   // Try MongoDB
   try {
@@ -135,29 +137,43 @@ export default async function ProductDetailPage({
   let product: PageProduct | null = null;
   let relatedFromDB: PageProduct[] = [];
 
-  try {
-    await connectDB();
-    const doc = await ProductModel.findById(id)
-      .populate("seller", "name location profileImage")
-      .lean<IProduct>();
-    if (doc) {
-      product = dbToPage(doc);
-      const relDocs = await ProductModel.find({
-        category: doc.category,
-        _id: { $ne: doc._id },
-        isAvailable: true,
-      })
-        .limit(4)
-        .lean<IProduct[]>();
-      relatedFromDB = relDocs.map(dbToPage);
+  // 1. Check sample products
+  const sampleMatch = SAMPLE_PRODUCTS.find((p) => p.id === id);
+  if (sampleMatch) {
+    product = sampleMatch as unknown as PageProduct;
+  } else {
+    // 2. Query MongoDB
+    try {
+      await connectDB();
+      const doc = await ProductModel.findById(id).lean<IProduct>();
+      if (doc) {
+        product = dbToPage(doc);
+        // Fetch related from DB (same category, exclude current)
+        const relDocs = await ProductModel.find({
+          category: doc.category,
+          _id: { $ne: doc._id },
+          isAvailable: true,
+        })
+          .limit(4)
+          .lean<IProduct[]>();
+        relatedFromDB = relDocs.map(dbToPage);
+      }
+    } catch (err) {
+      console.error("DB lookup error:", err);
     }
-  } catch (err) {
-    console.error("DB lookup error:", err);
   }
 
   if (!product) notFound();
 
-  const related: PageProduct[] = relatedFromDB;
+  /* Related products from same source */
+  const related: PageProduct[] =
+    relatedFromDB.length > 0
+      ? relatedFromDB
+      : (SAMPLE_PRODUCTS.filter(
+          (p) =>
+            p.category === (product as PageProduct).category &&
+            p.id !== (product as PageProduct).id
+        ).slice(0, 4) as unknown as PageProduct[]);
 
   const discountPct =
     product.originalPrice
@@ -411,15 +427,9 @@ export default async function ProductDetailPage({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {product.sellerId ? (
-                    <Link href={`/sellers/${product.sellerId}`} className="text-sm font-semibold text-[#171717] hover:text-emerald-700">
-                      {product.sellerName ?? "View seller"}
-                    </Link>
-                  ) : (
-                    <span className="text-sm font-semibold text-[#171717]">
-                      {product.sellerName ?? "Student Seller"}
-                    </span>
-                  )}
+                  <span className="text-sm font-semibold text-[#171717]">
+                    {product.sellerName ?? "Student Seller"}
+                  </span>
                   {product.isVerifiedSeller && (
                     <span className="flex items-center gap-0.5 text-[10px] font-medium text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded-full">
                       <svg
@@ -448,8 +458,8 @@ export default async function ProductDetailPage({
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
               {/* Primary: Contact Seller */}
-              <Link
-                href={product.sellerId ? `/sellers/${product.sellerId}` : "/"}
+              <button
+                type="button"
                 className="flex-1 flex items-center justify-center gap-2 bg-[#171717] hover:bg-black text-white text-sm font-medium px-6 py-3 rounded-md transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#171717]"
               >
                 <svg
@@ -465,8 +475,8 @@ export default async function ProductDetailPage({
                 >
                   <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                 </svg>
-                View Seller
-              </Link>
+                Contact Seller
+              </button>
 
               {/* Secondary: Wishlist (client component) */}
               <WishlistButton

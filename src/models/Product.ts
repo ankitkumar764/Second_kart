@@ -101,12 +101,6 @@ const ProductSchema = new Schema<IProduct>(
   }
 );
 
-ProductSchema.index({ isAvailable: 1, createdAt: -1 });
-ProductSchema.index({ category: 1, isAvailable: 1, createdAt: -1 });
-ProductSchema.index({ seller: 1, isAvailable: 1, createdAt: -1 });
-ProductSchema.index({ price: 1, isAvailable: 1 });
-ProductSchema.index({ title: "text", description: "text", category: "text" });
-
 const Product: Model<IProduct> =
   mongoose.models.Product || mongoose.model<IProduct>("Product", ProductSchema);
 

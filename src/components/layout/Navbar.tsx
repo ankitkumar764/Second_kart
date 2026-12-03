@@ -2,14 +2,11 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [search, setSearch] = useState("");
-  const router = useRouter();
 
   // Close mobile menu on Escape key press
   useEffect(() => {
@@ -65,7 +62,7 @@ export default function Navbar() {
           </Link>
 
           <Link
-            href="/#marketplace"
+            href="/categories"
             className="text-xs sm:text-sm font-medium text-[#777777] hover:text-[#171717] transition-colors py-1"
           >
             Categories
@@ -79,32 +76,12 @@ export default function Navbar() {
           </Link>
 
           <Link
-            href="/#marketplace"
+            href="/how-it-works"
             className="text-xs sm:text-sm font-medium text-[#777777] hover:text-[#171717] transition-colors py-1"
           >
             How It Works
           </Link>
         </nav>
-
-        <form
-          className="hidden lg:flex w-48 xl:w-64"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (search.trim()) {
-              router.push(`/?search=${encodeURIComponent(search.trim())}#marketplace`);
-            } else {
-              router.push("/");
-            }
-          }}
-        >
-          <input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search listings"
-            aria-label="Search listings"
-            className="w-full rounded-md border border-[#D5D5D5] bg-[#F8F8F8] px-3 py-2 text-xs outline-none focus:border-emerald-700"
-          />
-        </form>
 
         {/* Right: Actions (Login/User & Black Sell CTA) */}
         <div className="hidden sm:flex items-center gap-4">
@@ -132,14 +109,14 @@ export default function Navbar() {
               >
                 My Listings
               </Link>
-              <Link href="/profile" className="flex items-center gap-2 hover:opacity-75">
+              <div className="flex items-center gap-2">
                 <span className="w-7 h-7 rounded-full bg-[#171717] text-white flex items-center justify-center text-xs font-semibold select-none">
                   {user.name.charAt(0).toUpperCase()}
                 </span>
                 <span className="text-xs font-medium text-[#171717] max-w-[120px] truncate">
                   {user.name}
                 </span>
-              </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => logout()}
@@ -234,7 +211,7 @@ export default function Navbar() {
                 Explore
               </Link>
               <Link
-                href="/#marketplace"
+                href="/categories"
                 onClick={closeMenu}
                 className="flex items-center px-3 py-2.5 text-sm font-medium text-[#777777] hover:text-[#171717] hover:bg-[#F5F5F5] rounded-md"
               >
@@ -248,7 +225,7 @@ export default function Navbar() {
                 Recently Viewed
               </Link>
               <Link
-                href="/#marketplace"
+                href="/how-it-works"
                 onClick={closeMenu}
                 className="flex items-center px-3 py-2.5 text-sm font-medium text-[#777777] hover:text-[#171717] hover:bg-[#F5F5F5] rounded-md"
               >
@@ -284,7 +261,7 @@ export default function Navbar() {
                 >
                   My Listings
                 </Link>
-                <Link href="/profile" onClick={closeMenu} className="flex items-center gap-2.5 px-3 py-2 bg-[#F5F5F5] rounded-md">
+                <div className="flex items-center gap-2.5 px-3 py-2 bg-[#F5F5F5] rounded-md">
                   <span className="w-7 h-7 rounded-full bg-[#171717] text-white flex items-center justify-center text-xs font-semibold select-none">
                     {user.name.charAt(0).toUpperCase()}
                   </span>
@@ -292,7 +269,7 @@ export default function Navbar() {
                     <p className="text-xs font-semibold text-[#171717] truncate">{user.name}</p>
                     <p className="text-[11px] text-[#777777] truncate">{user.email}</p>
                   </div>
-                </Link>
+                </div>
                 <button
                   type="button"
                   onClick={() => {

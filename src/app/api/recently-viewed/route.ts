@@ -4,6 +4,7 @@ import { connectDB } from "@/lib/mongodb";
 import RecentlyViewed from "@/models/RecentlyViewed";
 import Product from "@/models/Product";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
+import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import { Product as ProductType } from "@/types/product";
 
 /* ------------------------------------------------------------------ */
@@ -92,8 +93,18 @@ export async function GET(request: NextRequest) {
           sellerCampus: p.sellerCampus,
         });
       }
-      else if (mongoose.isValidObjectId(item.productId)) {
-        orphanedDocIds.push(item._id as mongoose.Types.ObjectId);
+      // 2. Sample mock product match
+      else {
+        const sampleMatch = SAMPLE_PRODUCTS.find((sp) => sp.id === item.productId);
+        if (sampleMatch) {
+          formattedHistory.push({ ...sampleMatch });
+        } else if (item.mockProduct && typeof item.mockProduct === "object") {
+          const mp = item.mockProduct as unknown as ProductType;
+          formattedHistory.push({ ...mp });
+        } else if (mongoose.isValidObjectId(item.productId)) {
+          // DB product was deleted in the meantime -> mark orphaned entry for cleanup
+          orphanedDocIds.push(item._id as mongoose.Types.ObjectId);
+        }
       }
     }
 
@@ -151,7 +162,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { productId } = body;
+    const { productId, productData } = body;
 
     if (!productId || typeof productId !== "string" || !productId.trim()) {
       return NextResponse.json(
@@ -164,14 +175,23 @@ export async function POST(request: NextRequest) {
 
     await connectDB();
 
-    if (!mongoose.isValidObjectId(cleanProductId)) {
-      return NextResponse.json(
-        { success: false, message: "Product not found." },
-        { status: 404 }
-      );
+    // Verify product exists in DB or Sample data
+    let isDbProduct = false;
+    let sampleProduct: ProductType | undefined;
+
+    if (mongoose.isValidObjectId(cleanProductId)) {
+      const dbProd = await Product.findById(cleanProductId).lean();
+      if (dbProd) {
+        isDbProduct = true;
+      }
     }
-    const dbProd = await Product.findById(cleanProductId).lean();
-    if (!dbProd) {
+
+    if (!isDbProduct) {
+      sampleProduct =
+        SAMPLE_PRODUCTS.find((p) => p.id === cleanProductId) || productData;
+    }
+
+    if (!isDbProduct && !sampleProduct) {
       return NextResponse.json(
         { success: false, message: "Product not found." },
         { status: 404 }
@@ -183,7 +203,8 @@ export async function POST(request: NextRequest) {
       { user: payload.id, productId: cleanProductId },
       {
         $set: {
-          product: cleanProductId,
+          product: isDbProduct ? cleanProductId : undefined,
+          mockProduct: !isDbProduct ? sampleProduct : undefined,
           viewedAt: new Date(),
         },
       },
