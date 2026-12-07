@@ -17,12 +17,16 @@ const cached: MongooseCache =
  * with connection caching across development hot reloads.
  */
 export async function connectDB(): Promise<typeof mongoose> {
-  const MONGODB_URI = process.env.MONGODB_URI;
+  const MONGODB_URI = process.env.MONGODB_URI?.trim();
 
   if (!MONGODB_URI) {
-    throw new Error(
-      "Please define the MONGODB_URI environment variable inside .env.local"
-    );
+    throw new Error("MONGODB_URI is not configured");
+  }
+  if (
+    !/^mongodb(\+srv)?:\/\//i.test(MONGODB_URI) ||
+    /[\s\u0000-\u001f]/u.test(MONGODB_URI)
+  ) {
+    throw new Error("MONGODB_URI has an invalid format");
   }
 
   if (cached.conn) {

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import Product from "@/models/Product";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
+import { isAllowedProductImageUrl } from "@/lib/products/image-url";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -23,7 +24,7 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     await connectDB();
-    const product = await Product.findById(id).populate("seller", "name email");
+    const product = await Product.findById(id).populate("seller", "name");
 
     if (!product) {
       return NextResponse.json(
@@ -33,8 +34,8 @@ export async function GET(_request: NextRequest, { params }: RouteParams) {
     }
 
     return NextResponse.json({ success: true, product }, { status: 200 });
-  } catch (error: unknown) {
-    console.error("GET product error:", error);
+  } catch {
+    console.error("GET product failed");
     return NextResponse.json(
       { success: false, message: "Failed to fetch product." },
       { status: 500 }
@@ -101,7 +102,22 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     // 4. Parse request body
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Malformed JSON request body." },
+        { status: 400 }
+      );
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+    const data = body as Record<string, unknown>;
     const {
       title,
       description,
@@ -113,7 +129,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       isAvailable,
       images,
       imageUrl,
-    } = body;
+    } = data;
 
     // Validate fields if provided
     if (title !== undefined) {
@@ -133,7 +149,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     if (description !== undefined) {
-      if (typeof description !== "string" || description.trim().length < 10) {
+      if (
+        typeof description !== "string" ||
+        description.trim().length < 10 ||
+        description.trim().length > 3000
+      ) {
         return NextResponse.json(
           {
             success: false,
@@ -146,7 +166,11 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     if (category !== undefined) {
-      if (typeof category !== "string" || !category.trim()) {
+      if (
+        typeof category !== "string" ||
+        !category.trim() ||
+        category.trim().length > 80
+      ) {
         return NextResponse.json(
           { success: false, message: "Category cannot be empty." },
           { status: 400 }
@@ -156,8 +180,15 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     if (price !== undefined) {
-      const numPrice = Number(price);
-      if (isNaN(numPrice) || numPrice < 0) {
+      if (typeof price !== "number" && typeof price !== "string") {
+        return NextResponse.json(
+          { success: false, message: "Please provide a valid price." },
+          { status: 400 }
+        );
+      }
+      const numPrice =
+        typeof price === "string" && !price.trim() ? NaN : Number(price);
+      if (!Number.isFinite(numPrice) || numPrice < 0) {
         return NextResponse.json(
           { success: false, message: "Please provide a valid price." },
           { status: 400 }
@@ -170,8 +201,17 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       if (originalPrice === null || originalPrice === "") {
         product.originalPrice = undefined;
       } else {
-        const numOrig = Number(originalPrice);
-        if (isNaN(numOrig) || numOrig < 0) {
+        if (typeof originalPrice !== "number" && typeof originalPrice !== "string") {
+          return NextResponse.json(
+            { success: false, message: "Original price must be positive." },
+            { status: 400 }
+          );
+        }
+        const numOrig =
+          typeof originalPrice === "string" && !originalPrice.trim()
+            ? NaN
+            : Number(originalPrice);
+        if (!Number.isFinite(numOrig) || numOrig < 0) {
           return NextResponse.json(
             { success: false, message: "Original price must be positive." },
             { status: 400 }
@@ -190,7 +230,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         "Good",
         "Fair",
       ];
-      if (!allowedConditions.includes(condition)) {
+      if (
+        typeof condition !== "string" ||
+        !allowedConditions.includes(condition)
+      ) {
         return NextResponse.json(
           {
             success: false,
@@ -199,11 +242,21 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
           { status: 400 }
         );
       }
-      product.condition = condition;
+      product.condition = condition as
+        | "Brand New"
+        | "New"
+        | "Like New"
+        | "Gently Used"
+        | "Good"
+        | "Fair";
     }
 
     if (location !== undefined) {
-      if (typeof location !== "string" || !location.trim()) {
+      if (
+        typeof location !== "string" ||
+        !location.trim() ||
+        location.trim().length > 120
+      ) {
         return NextResponse.json(
           { success: false, message: "Campus location cannot be empty." },
           { status: 400 }
@@ -213,19 +266,51 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     }
 
     if (isAvailable !== undefined) {
-      product.isAvailable = Boolean(isAvailable);
+      if (typeof isAvailable !== "boolean") {
+        return NextResponse.json(
+          { success: false, message: "isAvailable must be a boolean." },
+          { status: 400 }
+        );
+      }
+      product.isAvailable = isAvailable;
     }
 
-    if (Array.isArray(images) && images.length > 0) {
-      const validImages = images.filter(
-        (img) => typeof img === "string" && img.trim() !== ""
-      );
+    if (images !== undefined) {
+      if (!Array.isArray(images) || images.length === 0 || images.length > 5) {
+        return NextResponse.json(
+          { success: false, message: "Provide between 1 and 5 product images." },
+          { status: 400 }
+        );
+      }
+      const validImages = images
+        .filter((img): img is string => typeof img === "string")
+        .map((img) => img.trim())
+        .filter(isAllowedProductImageUrl);
+      if (images.length === 0 || validImages.length !== images.length) {
+        return NextResponse.json(
+          { success: false, message: "Every image must be a valid Cloudinary URL." },
+          { status: 400 }
+        );
+      }
       if (validImages.length > 0) {
         product.images = validImages;
         product.imageUrl = validImages[0];
       }
-    } else if (imageUrl && typeof imageUrl === "string") {
-      product.imageUrl = imageUrl;
+    } else if (imageUrl !== undefined) {
+      try {
+        if (typeof imageUrl !== "string" || !isAllowedProductImageUrl(imageUrl)) {
+          return NextResponse.json(
+            { success: false, message: "Image URL must use HTTPS." },
+            { status: 400 }
+          );
+        }
+        product.imageUrl = imageUrl;
+      } catch {
+        return NextResponse.json(
+          { success: false, message: "Invalid image URL." },
+          { status: 400 }
+        );
+      }
     }
 
     await product.save();
@@ -238,12 +323,10 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("PATCH product error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to update listing.";
+  } catch {
+    console.error("PATCH product failed");
     return NextResponse.json(
-      { success: false, message: errorMessage },
+      { success: false, message: "Failed to update listing." },
       { status: 500 }
     );
   }
@@ -320,12 +403,10 @@ export async function DELETE(
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("DELETE product error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to delete listing.";
+  } catch {
+    console.error("DELETE product failed");
     return NextResponse.json(
-      { success: false, message: errorMessage },
+      { success: false, message: "Failed to delete listing." },
       { status: 500 }
     );
   }

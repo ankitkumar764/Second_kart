@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SecondCart
+
+A student-to-student marketplace for buying and selling second-hand essentials on campus. Built with Next.js, MongoDB and Cloudinary.
+
+## Features
+
+- **Accounts** — signup, login, logout with hashed passwords and JWT sessions in an HTTP-only cookie.
+- **Marketplace** — browse listings from the database with category, price, condition, location and verified-seller filters, plus search, sorting and grid/list views.
+- **Selling** — create listings with up to 5 photos (uploaded to Cloudinary), pricing, condition and campus location.
+- **My Listings** — edit, delete, and mark items as sold or active again.
+- **Wishlist** — save items for later; synced to your account when logged in.
+- **Recently Viewed** — stored in `localStorage` for guests and in MongoDB for logged-in users, with per-item removal and clear history.
+- **Contact Seller** — reach a seller by email from any listing (login required).
+- **Profile** — account overview with listing/wishlist stats and quick links.
+- **Static pages** — categories, how it works, privacy policy and terms.
+
+## Tech Stack
+
+| Layer | Tech |
+| --- | --- |
+| Framework | Next.js 16 (App Router, Turbopack), React 19 |
+| Language | TypeScript |
+| Styling | Tailwind CSS 4 |
+| Database | MongoDB Atlas + Mongoose |
+| Auth | JWT (`jose`) + `bcryptjs` |
+| Images | Cloudinary |
+| Validation | Hand-written server-side validation in API routes |
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+npm install
+cp .env.example .env.local   # then fill in the values
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```env
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>/<database>
+JWT_SECRET=<at least 32 random characters>
+CLOUDINARY_CLOUD_NAME=<your cloud name>
+CLOUDINARY_API_KEY=<your API key>
+CLOUDINARY_API_SECRET=<your API secret>
+```
 
-## Learn More
+Generate a JWT secret with:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+> Image uploads require Cloudinary credentials. Listings without uploaded images are rejected.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Scripts
 
-## Deploy on Vercel
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm run start` | Run the production build |
+| `npm run lint` | Run ESLint |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/
+├── app/                 # Pages + API routes (App Router)
+│   ├── api/             # auth, products, wishlist, recently-viewed, upload, my-listings
+│   ├── products/[id]/   # Product detail
+│   ├── sell/            # Create listing
+│   ├── my-listings/     # Seller dashboard
+│   ├── wishlist/        # Saved items
+│   ├── recently-viewed/ # Viewing history
+│   └── ...              # login, signup, profile, categories, how-it-works, privacy, terms
+├── components/          # UI components (layout, products)
+├── context/             # Auth, Wishlist, RecentlyViewed providers
+├── lib/                 # MongoDB, auth token helpers, Cloudinary, product mapping
+├── models/              # Mongoose models: User, Product, Wishlist, RecentlyViewed
+├── types/               # Shared TypeScript types
+└── proxy.ts             # Route protection (Next.js proxy/middleware)
+```
+
+## Notes
+
+- The marketplace shows real database listings; sample products are only used as a fallback when the database is empty.
+- Listings and wishlist entries are scoped to the authenticated user; ownership is checked on every edit/delete.
+- There is no checkout or payment flow yet — buyers and sellers arrange exchanges directly.

@@ -6,8 +6,24 @@ import { signToken, AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS } from "@/lib/auth/tok
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { email, password } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Malformed JSON request body." },
+        { status: 400 }
+      );
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+    const data = body as Record<string, unknown>;
+    const email = typeof data.email === "string" ? data.email : undefined;
+    const password = typeof data.password === "string" ? data.password : undefined;
 
     // 1. Email validation
     if (!email || typeof email !== "string" || !email.trim()) {
@@ -84,12 +100,10 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error: unknown) {
-    console.error("Login API error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to process login request.";
+  } catch {
+    console.error("Login API failed");
     return NextResponse.json(
-      { success: false, message: errorMessage },
+      { success: false, message: "Failed to process login request." },
       { status: 500 }
     );
   }

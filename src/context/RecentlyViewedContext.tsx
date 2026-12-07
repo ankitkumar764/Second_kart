@@ -169,7 +169,6 @@ export function RecentlyViewedProvider({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               productId: pid,
-              productData: product,
             }),
           });
         } catch (err) {

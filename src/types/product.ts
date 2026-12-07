@@ -1,5 +1,6 @@
 export type ProductCondition =
   | "Brand New"
+  | "New"
   | "Like New"
   | "Gently Used"
   | "Good"

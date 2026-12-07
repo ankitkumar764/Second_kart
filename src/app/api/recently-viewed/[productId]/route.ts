@@ -51,10 +51,11 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("DELETE single recently-viewed error:", error);
-    const msg =
-      error instanceof Error ? error.message : "Failed to remove item.";
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+  } catch {
+    console.error("DELETE recently-viewed item failed");
+    return NextResponse.json(
+      { success: false, message: "Failed to remove item." },
+      { status: 500 }
+    );
   }
 }
