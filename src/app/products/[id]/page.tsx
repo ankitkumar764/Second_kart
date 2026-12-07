@@ -4,6 +4,7 @@ import Link from "next/link";
 import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import WishlistButton from "@/components/products/WishlistButton";
 import ContactSellerButton from "@/components/products/ContactSellerButton";
+import RequestToBuyButton from "@/components/products/RequestToBuyButton";
 import RecordRecentlyViewed from "@/components/products/RecordRecentlyViewed";
 import { connectDB } from "@/lib/mongodb";
 import ProductModel, { IProduct } from "@/models/Product";
@@ -63,6 +64,8 @@ interface PageProduct {
   isVerifiedSeller?: boolean;
   isWishlisted?: boolean;
   postedAt?: string;
+  isRequestable?: boolean;
+  isAvailable?: boolean;
 }
 
 function dbToPage(doc: IProduct, sellerEmail?: string): PageProduct {
@@ -87,6 +90,8 @@ function dbToPage(doc: IProduct, sellerEmail?: string): PageProduct {
       month: "short",
       year: "numeric",
     }),
+    isRequestable: true,
+    isAvailable: doc.isAvailable,
   };
 }
 
@@ -463,6 +468,13 @@ export default async function ProductDetailPage({
             </div>
 
             {/* CTA Buttons */}
+            {product.isRequestable && (
+              <RequestToBuyButton
+                productId={product.id}
+                sellerEmail={product.sellerEmail}
+                isAvailable={Boolean(product.isAvailable)}
+              />
+            )}
             <div className="flex flex-col sm:flex-row gap-3">
               {/* Primary: Contact Seller */}
               <ContactSellerButton

@@ -13,6 +13,7 @@ export interface IProduct extends Document {
   seller: Types.ObjectId;
   sellerName?: string;
   sellerCampus?: string;
+  reservedOrder?: Types.ObjectId;
   isVerifiedSeller: boolean;
   isAvailable: boolean;
   createdAt: Date;
@@ -86,6 +87,11 @@ const ProductSchema = new Schema<IProduct>(
     sellerCampus: {
       type: String,
       trim: true,
+    },
+    reservedOrder: {
+      type: Schema.Types.ObjectId,
+      ref: "Order",
+      default: undefined,
     },
     isVerifiedSeller: {
       type: Boolean,

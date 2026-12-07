@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import mongoose from "mongoose";
 import { connectDB } from "@/lib/mongodb";
 import Product from "@/models/Product";
+import Order from "@/models/Order";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
 import { isAllowedProductImageUrl } from "@/lib/products/image-url";
 
@@ -98,6 +99,20 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
           message: "Forbidden. You can only edit your own listings.",
         },
         { status: 403 }
+      );
+    }
+
+    const hasOpenRequests = await Order.exists({
+      product: product._id,
+      status: { $in: ["requested", "accepted"] },
+    });
+    if (hasOpenRequests || product.reservedOrder) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Respond to active requests before editing this listing.",
+        },
+        { status: 409 }
       );
     }
 
@@ -390,6 +405,20 @@ export async function DELETE(
           message: "Forbidden. You can only delete your own listings.",
         },
         { status: 403 }
+      );
+    }
+
+    const hasOpenRequests = await Order.exists({
+      product: product._id,
+      status: { $in: ["requested", "accepted"] },
+    });
+    if (hasOpenRequests) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Respond to all active requests before deleting this listing.",
+        },
+        { status: 409 }
       );
     }
 

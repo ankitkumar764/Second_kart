@@ -110,6 +110,12 @@ export default function Navbar() {
                 My Listings
               </Link>
               <Link
+                href="/orders"
+                className="text-xs sm:text-sm font-medium text-[#777777] hover:text-[#171717] transition-colors py-1"
+              >
+                Orders
+              </Link>
+              <Link
                 href="/profile"
                 className="flex items-center gap-2 hover:opacity-80 transition-opacity"
               >
@@ -263,6 +269,13 @@ export default function Navbar() {
                   className="flex items-center px-3 py-2.5 text-sm font-medium text-[#171717] bg-[#F5F5F5] rounded-md"
                 >
                   My Listings
+                </Link>
+                <Link
+                  href="/orders"
+                  onClick={closeMenu}
+                  className="flex items-center px-3 py-2.5 text-sm font-medium text-[#171717] bg-[#F5F5F5] rounded-md"
+                >
+                  Orders & Requests
                 </Link>
                 <Link
                   href="/profile"

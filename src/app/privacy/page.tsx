@@ -47,6 +47,7 @@ export default function PrivacyPage() {
             <ul className="text-xs text-[#777777] leading-relaxed list-disc pl-5 space-y-1.5">
               <li>Your name, email and a securely hashed password (we never store plain passwords).</li>
               <li>Listings you create, including images uploaded to our image host.</li>
+              <li>Purchase requests, including the listing and price at the time of the request and its exchange status.</li>
               <li>Your wishlist and recently viewed history so we can show them back to you.</li>
             </ul>
           </section>
@@ -58,8 +59,8 @@ export default function PrivacyPage() {
             <p className="text-xs text-[#777777] leading-relaxed">
               We use your data only to run the marketplace: authenticating you,
               showing your listings, saving your wishlist and history, and
-              letting buyers and sellers contact each other. We do not sell
-              your data.
+              managing purchase requests between buyers and sellers. We do not
+              sell your data.
             </p>
           </section>
 
@@ -80,8 +81,9 @@ export default function PrivacyPage() {
             <p className="text-xs text-[#777777] leading-relaxed">
               You can clear your recently viewed history at any time, remove
               wishlist items, and delete your listings from the My Listings
-              dashboard. Sellers&apos; emails are shared only when you choose to
-              contact them from a listing.
+              dashboard. A buyer&apos;s and seller&apos;s email addresses are
+              shared with each other after a request is accepted so they can
+              coordinate the exchange.
             </p>
           </section>
 

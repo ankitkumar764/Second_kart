@@ -1,6 +1,10 @@
 import { connectDB } from "@/lib/mongodb";
 import ProductModel, { IProduct } from "@/models/Product";
-import { SAMPLE_PRODUCTS, CATEGORIES_LIST } from "@/lib/data/products";
+import {
+  SAMPLE_PRODUCTS,
+  getCategoryGroup,
+  getCategoryValues,
+} from "@/lib/data/products";
 import { dbProductToProduct } from "@/lib/products/to-product";
 import Marketplace from "@/components/products/Marketplace";
 import { Product } from "@/types/product";
@@ -13,14 +17,19 @@ export default async function Home({
   searchParams: Promise<{ category?: string }>;
 }) {
   const { category } = await searchParams;
-  const initialCategory =
-    category && CATEGORIES_LIST.includes(category) ? category : undefined;
+  const initialCategory = category ? getCategoryGroup(category) : undefined;
 
   let products: Product[] = [];
 
   try {
     await connectDB();
-    const docs = await ProductModel.find({ isAvailable: true })
+    const categoryFilter = initialCategory
+      ? { category: { $in: getCategoryValues(initialCategory) } }
+      : {};
+    const docs = await ProductModel.find({
+      isAvailable: true,
+      ...categoryFilter,
+    })
       .sort({ createdAt: -1 })
       .limit(60)
       .lean<IProduct[]>();

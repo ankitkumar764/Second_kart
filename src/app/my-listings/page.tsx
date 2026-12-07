@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import {
   CATEGORIES_LIST,
   CONDITIONS_LIST,
+  getCategoryGroup,
   LOCATIONS_LIST,
 } from "@/lib/data/products";
 
@@ -27,6 +28,7 @@ interface Listing {
   imageUrl: string;
   location: string;
   isAvailable: boolean;
+  reservedOrder?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -76,8 +78,10 @@ export default function MyListingsPage() {
     message: string;
   } | null>(null);
 
-  // Tab filter: all, active, sold
-  const [filterTab, setFilterTab] = useState<"all" | "active" | "sold">("all");
+  // Tab filter: all, active, reserved, sold
+  const [filterTab, setFilterTab] = useState<
+    "all" | "active" | "reserved" | "sold"
+  >("all");
 
   // Edit Modal State
   const [editingListing, setEditingListing] = useState<Listing | null>(null);
@@ -218,7 +222,7 @@ export default function MyListingsPage() {
     setEditForm({
       title: listing.title,
       description: listing.description,
-      category: listing.category,
+      category: getCategoryGroup(listing.category) || listing.category,
       price: listing.price.toString(),
       originalPrice: listing.originalPrice?.toString() || "",
       condition: listing.condition,
@@ -369,11 +373,16 @@ export default function MyListingsPage() {
   /*  Filter calculations                                                */
   /* ------------------------------------------------------------------ */
   const activeCount = listings.filter((l) => l.isAvailable).length;
-  const soldCount = listings.filter((l) => !l.isAvailable).length;
+  const reservedCount = listings.filter((l) => Boolean(l.reservedOrder)).length;
+  const soldCount = listings.filter(
+    (l) => !l.isAvailable && !l.reservedOrder
+  ).length;
 
   const filteredListings = listings.filter((listing) => {
     if (filterTab === "active") return listing.isAvailable;
-    if (filterTab === "sold") return !listing.isAvailable;
+    if (filterTab === "reserved") return Boolean(listing.reservedOrder);
+    if (filterTab === "sold")
+      return !listing.isAvailable && !listing.reservedOrder;
     return true;
   });
 
@@ -499,6 +508,15 @@ export default function MyListingsPage() {
               </div>
               <div className="h-8 w-px bg-[#E5E5E5]" aria-hidden="true" />
               <div>
+                <span className="text-amber-700 block text-[11px] uppercase tracking-wider font-medium">
+                  Reserved
+                </span>
+                <span className="font-bold text-amber-700 text-lg">
+                  {reservedCount}
+                </span>
+              </div>
+              <div className="h-8 w-px bg-[#E5E5E5]" aria-hidden="true" />
+              <div>
                 <span className="text-[#777777] block text-[11px] uppercase tracking-wider">
                   Sold
                 </span>
@@ -531,6 +549,17 @@ export default function MyListingsPage() {
                 }`}
               >
                 Active ({activeCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterTab("reserved")}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  filterTab === "reserved"
+                    ? "bg-white text-[#171717] shadow-xs"
+                    : "text-[#777777] hover:text-[#171717]"
+                }`}
+              >
+                Reserved ({reservedCount})
               </button>
               <button
                 type="button"
@@ -694,12 +723,18 @@ export default function MyListingsPage() {
                     <div className="absolute top-3 right-3">
                       <span
                         className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
-                          listing.isAvailable
+                          listing.reservedOrder
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : listing.isAvailable
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                             : "bg-neutral-100 text-neutral-600 border-neutral-300"
                         }`}
                       >
-                        {listing.isAvailable ? "Active" : "Sold"}
+                        {listing.reservedOrder
+                          ? "Reserved"
+                          : listing.isAvailable
+                            ? "Active"
+                            : "Sold"}
                       </span>
                     </div>
                   </div>
@@ -765,15 +800,22 @@ export default function MyListingsPage() {
                   {/* Toggle Status */}
                   <button
                     type="button"
-                    disabled={actionLoadingId === listing._id}
+                    disabled={
+                      Boolean(listing.reservedOrder) ||
+                      actionLoadingId === listing._id
+                    }
                     onClick={() => handleToggleStatus(listing)}
                     className={`py-2 px-2.5 font-medium rounded-md border text-center transition-colors truncate ${
-                      listing.isAvailable
+                      listing.reservedOrder
+                        ? "border-amber-200 bg-amber-50 text-amber-800"
+                        : listing.isAvailable
                         ? "border-[#E5E5E5] text-[#777777] hover:text-[#171717] hover:bg-[#F5F5F5]"
                         : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                     }`}
                   >
-                    {actionLoadingId === listing._id
+                    {listing.reservedOrder
+                      ? "Reserved"
+                      : actionLoadingId === listing._id
                       ? "Saving…"
                       : listing.isAvailable
                       ? "Mark Sold"
@@ -781,29 +823,39 @@ export default function MyListingsPage() {
                   </button>
 
                   {/* Edit */}
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(listing)}
-                    className="py-2 px-2.5 font-medium rounded-md border border-[#E5E5E5] text-[#171717] hover:bg-[#F5F5F5] text-center transition-colors flex items-center justify-center gap-1"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      className="w-3 h-3"
+                  {listing.reservedOrder ? (
+                    <Link
+                      href="/orders"
+                      className="py-2 px-2.5 font-medium rounded-md border border-[#E5E5E5] text-[#171717] hover:bg-[#F5F5F5] text-center transition-colors flex items-center justify-center"
                     >
-                      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
-                    </svg>
-                    Edit
-                  </button>
+                      Requests
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(listing)}
+                      className="py-2 px-2.5 font-medium rounded-md border border-[#E5E5E5] text-[#171717] hover:bg-[#F5F5F5] text-center transition-colors flex items-center justify-center gap-1"
+                    >
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        className="w-3 h-3"
+                      >
+                        <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                      </svg>
+                      Edit
+                    </button>
+                  )}
 
                   {/* Delete */}
                   <button
                     type="button"
+                    disabled={Boolean(listing.reservedOrder)}
                     onClick={() => openDeleteModal(listing)}
-                    className="py-2 px-2.5 font-medium rounded-md border border-red-200 text-red-600 hover:bg-red-50 text-center transition-colors flex items-center justify-center gap-1"
+                    className="py-2 px-2.5 font-medium rounded-md border border-red-200 text-red-600 hover:bg-red-50 text-center transition-colors flex items-center justify-center gap-1 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <svg
                       xmlns="http://www.w3.org/2000/svg"

@@ -5,6 +5,7 @@ import ProductFilters from "@/components/products/ProductFilters";
 import ProductToolbar from "@/components/products/ProductToolbar";
 import ProductGrid from "@/components/products/ProductGrid";
 import { FilterState, Product, SortOption } from "@/types/product";
+import { productMatchesCategory } from "@/lib/data/products";
 
 interface MarketplaceProps {
   products: Product[];
@@ -64,7 +65,9 @@ export default function Marketplace({
 
     // Category Filter
     if (filters.category !== "All") {
-      result = result.filter((p) => p.category === filters.category);
+      result = result.filter((p) =>
+        productMatchesCategory(p.category, filters.category)
+      );
     }
 
     // Price Range Filter

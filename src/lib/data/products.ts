@@ -195,18 +195,75 @@ export const SAMPLE_PRODUCTS: Product[] = [
   },
 ];
 
+export const CATEGORY_GROUPS: {
+  name: string;
+  categories: readonly string[];
+  image: string;
+  description: string;
+}[] = [
+  {
+    name: "Study Essentials",
+    categories: ["Engineering Books", "Scientific Calculators", "Stationery"],
+    image:
+      "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=900&q=85",
+    description: "Books, stationery & study tools",
+  },
+  {
+    name: "Electronics & Devices",
+    categories: ["Laptops & Tech", "Headphones"],
+    image:
+      "https://images.unsplash.com/photo-1496181133206-80ce9b88a853?auto=format&fit=crop&w=900&q=85",
+    description: "Tech for classes, projects & downtime",
+  },
+  {
+    name: "Room & Furniture",
+    categories: ["Study Chairs", "Desks & Furniture"],
+    image:
+      "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=900&q=85",
+    description: "Make your study space feel like home",
+  },
+  {
+    name: "Bags & Backpacks",
+    categories: ["Backpacks"],
+    image:
+      "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=900&q=85",
+    description: "Bags for campus and beyond",
+  },
+  {
+    name: "Sports & Fitness",
+    categories: ["Sports Equipment"],
+    image:
+      "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=900&q=85",
+    description: "Gear up and get moving",
+  },
+];
+
 export const CATEGORIES_LIST = [
   "All",
-  "Engineering Books",
-  "Scientific Calculators",
-  "Laptops & Tech",
-  "Headphones",
-  "Study Chairs",
-  "Desks & Furniture",
-  "Backpacks",
-  "Stationery",
-  "Sports Equipment",
+  ...CATEGORY_GROUPS.map((category) => category.name),
 ];
+
+export function getCategoryGroup(category: string): string | undefined {
+  return CATEGORY_GROUPS.find(
+    (group) =>
+      group.name === category || group.categories.includes(category)
+  )?.name;
+}
+
+export function getCategoryValues(category: string): string[] {
+  const group = CATEGORY_GROUPS.find(
+    (item) => item.name === category || item.categories.includes(category)
+  );
+  return group ? [group.name, ...group.categories] : [category];
+}
+
+export function productMatchesCategory(
+  productCategory: string,
+  selectedCategory: string
+): boolean {
+  if (selectedCategory === "All") return true;
+  return getCategoryGroup(productCategory) === selectedCategory;
+}
 
 export const PRICE_RANGES = [
   { label: "All Prices", value: "all" },

@@ -18,14 +18,14 @@ const BUYER_STEPS = [
       "Tap the heart icon to add items to your wishlist, and revisit anything from Recently Viewed.",
   },
   {
-    title: "Contact the seller",
+    title: "Send a purchase request",
     description:
-      "Open a listing and reach out to the seller to confirm availability, condition and a meeting spot.",
+      "Request the item from its listing. The seller can accept or decline, and you can track the request in Orders.",
   },
   {
-    title: "Meet & inspect",
+    title: "Meet, inspect & exchange",
     description:
-      "Meet in a public campus location, inspect the item in person, then pay and collect it.",
+      "After acceptance, agree on a public campus pickup. Inspect the item and arrange payment directly with the seller.",
   },
 ];
 
@@ -41,14 +41,14 @@ const SELLER_STEPS = [
       "Add photos, a clear title, price, condition and your campus location. Good photos sell faster.",
   },
   {
-    title: "Manage your listings",
+    title: "Respond to buyers",
     description:
-      "Edit details, mark items as sold, or remove listings from your My Listings dashboard.",
+      "Review incoming requests in Orders. Accept one to reserve your item, or decline requests you cannot fulfil.",
   },
   {
-    title: "Hand it over",
+    title: "Complete the exchange",
     description:
-      "Reply to interested buyers, agree on a public meeting spot, and complete the exchange safely.",
+      "Coordinate a public pickup, receive payment directly, then mark the exchange complete in Orders.",
   },
 ];
 
