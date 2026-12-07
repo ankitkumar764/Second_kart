@@ -4,8 +4,8 @@ import { connectDB } from "@/lib/mongodb";
 import RecentlyViewed from "@/models/RecentlyViewed";
 import Product from "@/models/Product";
 import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
-import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import { Product as ProductType } from "@/types/product";
+import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 
 /* ------------------------------------------------------------------ */
 /*  GET: Fetch authenticated user's recently viewed products           */
@@ -93,16 +93,13 @@ export async function GET(request: NextRequest) {
           sellerCampus: p.sellerCampus,
         });
       }
-      // 2. Sample mock product match
       else {
-        const sampleMatch = SAMPLE_PRODUCTS.find((sp) => sp.id === item.productId);
-        if (sampleMatch) {
-          formattedHistory.push({ ...sampleMatch });
-        } else if (item.mockProduct && typeof item.mockProduct === "object") {
-          const mp = item.mockProduct as unknown as ProductType;
-          formattedHistory.push({ ...mp });
-        } else if (mongoose.isValidObjectId(item.productId)) {
-          // DB product was deleted in the meantime -> mark orphaned entry for cleanup
+        const sampleProduct = SAMPLE_PRODUCTS.find(
+          (sample) => sample.id === item.productId
+        );
+        if (sampleProduct) {
+          formattedHistory.push({ ...sampleProduct });
+        } else {
           orphanedDocIds.push(item._id as mongoose.Types.ObjectId);
         }
       }
@@ -123,11 +120,12 @@ export async function GET(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("GET recently-viewed error:", error);
-    const msg =
-      error instanceof Error ? error.message : "Failed to fetch recently viewed.";
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+  } catch {
+    console.error("GET recently-viewed failed");
+    return NextResponse.json(
+      { success: false, message: "Failed to fetch recently viewed." },
+      { status: 500 }
+    );
   }
 }
 
@@ -161,8 +159,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const { productId, productData } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Malformed JSON request body." },
+        { status: 400 }
+      );
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+    const data = body as Record<string, unknown>;
+    const productId = typeof data.productId === "string" ? data.productId : undefined;
 
     if (!productId || typeof productId !== "string" || !productId.trim()) {
       return NextResponse.json(
@@ -174,40 +187,37 @@ export async function POST(request: NextRequest) {
     const cleanProductId = productId.trim();
 
     await connectDB();
-
-    // Verify product exists in DB or Sample data
-    let isDbProduct = false;
-    let sampleProduct: ProductType | undefined;
-
-    if (mongoose.isValidObjectId(cleanProductId)) {
-      const dbProd = await Product.findById(cleanProductId).lean();
-      if (dbProd) {
-        isDbProduct = true;
-      }
-    }
-
-    if (!isDbProduct) {
-      sampleProduct =
-        SAMPLE_PRODUCTS.find((p) => p.id === cleanProductId) || productData;
-    }
-
-    if (!isDbProduct && !sampleProduct) {
+    const isDbProduct = mongoose.isValidObjectId(cleanProductId);
+    const dbProd = isDbProduct
+      ? await Product.findById(cleanProductId).lean()
+      : null;
+    const sampleProduct = isDbProduct
+      ? undefined
+      : SAMPLE_PRODUCTS.find((sample) => sample.id === cleanProductId);
+    if (!dbProd && !sampleProduct) {
       return NextResponse.json(
-        { success: false, message: "Product not found." },
-        { status: 404 }
+        {
+          success: false,
+          message: isDbProduct ? "Product not found." : "Invalid product ID.",
+        },
+        { status: isDbProduct ? 404 : 400 }
       );
     }
 
     // Upsert into RecentlyViewed: if exists, update viewedAt; if not, insert
+    const update: Record<string, unknown> = {
+      $set: { viewedAt: new Date() },
+    };
+    if (dbProd) {
+      (update.$set as Record<string, unknown>).product = cleanProductId;
+      update.$unset = { mockProduct: "" };
+    } else {
+      (update.$set as Record<string, unknown>).mockProduct = sampleProduct;
+      update.$unset = { product: "" };
+    }
     await RecentlyViewed.findOneAndUpdate(
       { user: payload.id, productId: cleanProductId },
-      {
-        $set: {
-          product: isDbProduct ? cleanProductId : undefined,
-          mockProduct: !isDbProduct ? sampleProduct : undefined,
-          viewedAt: new Date(),
-        },
-      },
+      update,
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
@@ -218,11 +228,12 @@ export async function POST(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("POST recently-viewed error:", error);
-    const msg =
-      error instanceof Error ? error.message : "Failed to record recently viewed.";
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+  } catch {
+    console.error("POST recently-viewed failed");
+    return NextResponse.json(
+      { success: false, message: "Failed to record recently viewed." },
+      { status: 500 }
+    );
   }
 }
 
@@ -259,10 +270,11 @@ export async function DELETE(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("DELETE recently-viewed error:", error);
-    const msg =
-      error instanceof Error ? error.message : "Failed to clear history.";
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+  } catch {
+    console.error("DELETE recently-viewed failed");
+    return NextResponse.json(
+      { success: false, message: "Failed to clear history." },
+      { status: 500 }
+    );
   }
 }

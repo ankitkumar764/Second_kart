@@ -61,10 +61,11 @@ export async function DELETE(
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("DELETE wishlist error:", error);
-    const msg =
-      error instanceof Error ? error.message : "Failed to remove from wishlist.";
-    return NextResponse.json({ success: false, message: msg }, { status: 500 });
+  } catch {
+    console.error("DELETE wishlist failed");
+    return NextResponse.json(
+      { success: false, message: "Failed to remove from wishlist." },
+      { status: 500 }
+    );
   }
 }

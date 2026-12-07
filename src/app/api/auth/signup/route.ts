@@ -6,8 +6,27 @@ import { signToken, AUTH_COOKIE_NAME, AUTH_COOKIE_OPTIONS } from "@/lib/auth/tok
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    const { name, email, password, confirmPassword } = body;
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, message: "Malformed JSON request body." },
+        { status: 400 }
+      );
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { success: false, message: "Invalid request body." },
+        { status: 400 }
+      );
+    }
+    const data = body as Record<string, unknown>;
+    const name = typeof data.name === "string" ? data.name : undefined;
+    const email = typeof data.email === "string" ? data.email : undefined;
+    const password = typeof data.password === "string" ? data.password : undefined;
+    const confirmPassword =
+      typeof data.confirmPassword === "string" ? data.confirmPassword : undefined;
 
     // 1. Name validation
     if (!name || typeof name !== "string" || name.trim().length < 2) {
@@ -98,12 +117,10 @@ export async function POST(request: NextRequest) {
     });
 
     return response;
-  } catch (error: unknown) {
-    console.error("Signup API error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to process signup request.";
+  } catch {
+    console.error("Signup API failed");
     return NextResponse.json(
-      { success: false, message: errorMessage },
+      { success: false, message: "Failed to process signup request." },
       { status: 500 }
     );
   }

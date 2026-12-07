@@ -43,12 +43,10 @@ export async function GET(request: NextRequest) {
       },
       { status: 200 }
     );
-  } catch (error: unknown) {
-    console.error("Get my listings error:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Failed to fetch listings.";
+  } catch {
+    console.error("Get my listings failed");
     return NextResponse.json(
-      { success: false, message: errorMessage },
+      { success: false, message: "Failed to fetch listings." },
       { status: 500 }
     );
   }

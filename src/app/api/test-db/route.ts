@@ -4,6 +4,12 @@ import { connectDB } from "@/lib/mongodb";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { success: false, message: "Not available." },
+      { status: 404 }
+    );
+  }
   try {
     const mongooseInstance = await connectDB();
     const readyState = mongooseInstance.connection.readyState;
@@ -23,7 +29,6 @@ export async function GET() {
           success: true,
           message: "Successfully connected to MongoDB Atlas.",
           status: statusText,
-          databaseName: mongooseInstance.connection.name || "default",
           timestamp: new Date().toISOString(),
         },
         { status: 200 }
@@ -39,8 +44,7 @@ export async function GET() {
       { status: 503 }
     );
   } catch (error) {
-    // Log the actual error internally for server diagnostics
-    console.error("MongoDB Atlas connection test failed:", error);
+    console.error("MongoDB Atlas connection test failed");
 
     // Return safe, sanitized response without exposing connection string or credentials
     const isMissingEnv =

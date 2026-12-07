@@ -109,14 +109,17 @@ export default function Navbar() {
               >
                 My Listings
               </Link>
-              <div className="flex items-center gap-2">
+              <Link
+                href="/profile"
+                className="flex items-center gap-2 hover:opacity-80 transition-opacity"
+              >
                 <span className="w-7 h-7 rounded-full bg-[#171717] text-white flex items-center justify-center text-xs font-semibold select-none">
                   {user.name.charAt(0).toUpperCase()}
                 </span>
                 <span className="text-xs font-medium text-[#171717] max-w-[120px] truncate">
                   {user.name}
                 </span>
-              </div>
+              </Link>
               <button
                 type="button"
                 onClick={() => logout()}
@@ -261,7 +264,11 @@ export default function Navbar() {
                 >
                   My Listings
                 </Link>
-                <div className="flex items-center gap-2.5 px-3 py-2 bg-[#F5F5F5] rounded-md">
+                <Link
+                  href="/profile"
+                  onClick={closeMenu}
+                  className="flex items-center gap-2.5 px-3 py-2 bg-[#F5F5F5] rounded-md"
+                >
                   <span className="w-7 h-7 rounded-full bg-[#171717] text-white flex items-center justify-center text-xs font-semibold select-none">
                     {user.name.charAt(0).toUpperCase()}
                   </span>
@@ -269,7 +276,7 @@ export default function Navbar() {
                     <p className="text-xs font-semibold text-[#171717] truncate">{user.name}</p>
                     <p className="text-[11px] text-[#777777] truncate">{user.email}</p>
                   </div>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={() => {

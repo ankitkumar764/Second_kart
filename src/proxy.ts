@@ -5,7 +5,7 @@ import { verifyToken, AUTH_COOKIE_NAME } from "@/lib/auth/token";
 const PROTECTED_ROUTES = ["/sell", "/profile", "/my-listings", "/wishlist"];
 const AUTH_ROUTES = ["/login", "/signup"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token = request.cookies.get(AUTH_COOKIE_NAME)?.value;
   const isAuthenticated = token ? Boolean(await verifyToken(token)) : false;

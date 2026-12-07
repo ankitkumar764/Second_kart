@@ -3,9 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { SAMPLE_PRODUCTS } from "@/lib/data/products";
 import WishlistButton from "@/components/products/WishlistButton";
+import ContactSellerButton from "@/components/products/ContactSellerButton";
 import RecordRecentlyViewed from "@/components/products/RecordRecentlyViewed";
 import { connectDB } from "@/lib/mongodb";
 import ProductModel, { IProduct } from "@/models/Product";
+import UserModel from "@/models/User";
 import { Product } from "@/types/product";
 
 /* ------------------------------------------------------------------ */
@@ -57,12 +59,13 @@ interface PageProduct {
   images?: string[];
   sellerName?: string;
   sellerCampus?: string;
+  sellerEmail?: string;
   isVerifiedSeller?: boolean;
   isWishlisted?: boolean;
   postedAt?: string;
 }
 
-function dbToPage(doc: IProduct): PageProduct {
+function dbToPage(doc: IProduct, sellerEmail?: string): PageProduct {
   return {
     id: (doc._id as { toString(): string }).toString(),
     name: doc.title,
@@ -76,6 +79,7 @@ function dbToPage(doc: IProduct): PageProduct {
     images: doc.images,
     sellerName: doc.sellerName,
     sellerCampus: doc.sellerCampus,
+    sellerEmail,
     isVerifiedSeller: doc.isVerifiedSeller,
     isWishlisted: false,
     postedAt: new Date(doc.createdAt).toLocaleDateString("en-IN", {
@@ -147,7 +151,10 @@ export default async function ProductDetailPage({
       await connectDB();
       const doc = await ProductModel.findById(id).lean<IProduct>();
       if (doc) {
-        product = dbToPage(doc);
+        const seller = await UserModel.findById(doc.seller)
+          .select("email")
+          .lean<{ email: string } | null>();
+        product = dbToPage(doc, seller?.email);
         // Fetch related from DB (same category, exclude current)
         const relDocs = await ProductModel.find({
           category: doc.category,
@@ -156,7 +163,7 @@ export default async function ProductDetailPage({
         })
           .limit(4)
           .lean<IProduct[]>();
-        relatedFromDB = relDocs.map(dbToPage);
+        relatedFromDB = relDocs.map((doc) => dbToPage(doc));
       }
     } catch (err) {
       console.error("DB lookup error:", err);
@@ -458,25 +465,11 @@ export default async function ProductDetailPage({
             {/* CTA Buttons */}
             <div className="flex flex-col sm:flex-row gap-3">
               {/* Primary: Contact Seller */}
-              <button
-                type="button"
-                className="flex-1 flex items-center justify-center gap-2 bg-[#171717] hover:bg-black text-white text-sm font-medium px-6 py-3 rounded-md transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#171717]"
-              >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-4 h-4 shrink-0"
-                  aria-hidden="true"
-                >
-                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                </svg>
-                Contact Seller
-              </button>
+              <ContactSellerButton
+                sellerName={product.sellerName}
+                sellerEmail={product.sellerEmail}
+                productName={product.name}
+              />
 
               {/* Secondary: Wishlist (client component) */}
               <WishlistButton
